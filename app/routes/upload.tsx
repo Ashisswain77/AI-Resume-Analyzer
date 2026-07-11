@@ -12,6 +12,13 @@ const Upload = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [statusText, setStatusText] = useState('');
   const [file, setFile] = useState<File | null>(null);
+  const [showApiKeyInput, setShowApiKeyInput] = useState(false);
+  const [pendingAnalysis, setPendingAnalysis] = useState<{
+    companyName: string;
+    jobTitle: string;
+    jobDescription: string;
+    file: File;
+  } | null>(null);
 
 
   const handleFileSelect = (file: File | null) => {
@@ -48,14 +55,22 @@ const Upload = () => {
 
     try {
       const resumeText = await extractTextFromPdf(file);
+      const clientApiKey = await kv.get('NVIDIA_API_KEY');
+
       const response = await fetch('/api/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jobTitle, jobDescription, resumeText })
+        body: JSON.stringify({ jobTitle, jobDescription, resumeText, clientApiKey })
       });
 
       if (!response.ok) {
         const err = await response.json();
+        if (err.error && err.error.includes("NVIDIA_API_KEY is not set on the server")) {
+          setPendingAnalysis({ companyName, jobTitle, jobDescription, file });
+          setShowApiKeyInput(true);
+          setIsProcessing(false);
+          return;
+        }
         throw new Error(err.error || 'Failed to analyze resume');
       }
 
@@ -63,6 +78,7 @@ const Upload = () => {
       data.feedback = JSON.parse(result.feedback);
     } catch (error: any) {
       console.error(error);
+      setIsProcessing(false);
       return setStatusText(`ERROR: ${error.message || 'Failed to analyze resume'}`);
     }
 
@@ -85,6 +101,19 @@ const Upload = () => {
    if(!file) return;
 
    handleAnalyze({companyName, jobTitle, jobDescription, file });
+  };
+
+  const handleSaveApiKey = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    const key = formData.get('api-key') as string;
+    if (!key) return;
+
+    await kv.set('NVIDIA_API_KEY', key);
+    setShowApiKeyInput(false);
+    if (pendingAnalysis) {
+      handleAnalyze(pendingAnalysis);
+    }
   };
 
   return (
@@ -116,7 +145,46 @@ const Upload = () => {
             </h2>
           )}
 
-          {!isProcessing && (
+          {!isProcessing && showApiKeyInput && (
+            <div className="w-full max-w-2xl mx-auto glass-panel p-10 animate-in fade-in zoom-in duration-700">
+              <form onSubmit={handleSaveApiKey} className="flex flex-col gap-6">
+                <div className="text-center flex flex-col gap-2">
+                  <h3 className="text-2xl font-bold text-gray-800">Enter NVIDIA API Key</h3>
+                  <p className="text-sm text-gray-500 leading-relaxed">
+                    This server does not have a global NVIDIA API Key configured. Please enter your personal NVIDIA API Key to analyze your resume. It will be stored securely in your private Puter cloud storage.
+                  </p>
+                </div>
+                <div className="form-div">
+                  <label htmlFor="api-key" className="text-sm font-semibold text-gray-700 mb-1 ml-1 uppercase tracking-wider">NVIDIA API Key</label>
+                  <input
+                    type="password"
+                    name="api-key"
+                    id="api-key"
+                    placeholder="nvapi-..."
+                    className="transition-all hover:shadow-md focus:shadow-md focus:ring-2 focus:ring-blue-400/50"
+                    required
+                  />
+                </div>
+                <div className="flex gap-4 w-full">
+                  <button 
+                    type="button"
+                    onClick={() => { setShowApiKeyInput(false); setStatusText(''); }}
+                    className="secondary-button py-3 text-lg font-semibold w-1/2"
+                  >
+                    Cancel
+                  </button>
+                  <button 
+                    type="submit"
+                    className="primary-button py-3 text-lg font-semibold w-1/2 transition-all hover:primary-gradient-hover"
+                  >
+                    Save & Analyze
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {!isProcessing && !showApiKeyInput && (
             <div className="w-full max-w-2xl mx-auto glass-panel p-10 animate-in fade-in zoom-in duration-700">
               <form
                 id="upload-form"

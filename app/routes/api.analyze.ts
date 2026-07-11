@@ -1,27 +1,59 @@
 import type { ActionFunctionArgs } from "react-router";
 import { AIResponseFormat } from '../../constants';
+import fs from "fs";
+import path from "path";
+
+// Helper to manually load .env file in environments where it's not pre-loaded into process.env
+function loadEnvFile() {
+  try {
+    const envPath = path.resolve(process.cwd(), ".env");
+    if (fs.existsSync(envPath)) {
+      const envContent = fs.readFileSync(envPath, "utf-8");
+      for (const line of envContent.split(/\r?\n/)) {
+        // Skip comment lines and empty lines
+        if (!line.trim() || line.startsWith("#")) continue;
+        const index = line.indexOf("=");
+        if (index > 0) {
+          const key = line.slice(0, index).trim();
+          const value = line.slice(index + 1).trim().replace(/^['"]|['"]$/g, ""); // Strip quotes if any
+          if (key && value && !process.env[key]) {
+            process.env[key] = value;
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.error("Failed to load .env file programmatically:", err);
+  }
+}
 
 export async function action({ request }: ActionFunctionArgs) {
   if (request.method !== "POST") {
     return new Response("Method Not Allowed", { status: 405 });
   }
 
-  const { jobTitle, jobDescription, resumeText } = await request.json();
+  const { jobTitle, jobDescription, resumeText, clientApiKey } = await request.json();
 
+  // Load the environment variables from .env manually if needed
   if (!process.env.NVIDIA_API_KEY) {
+    loadEnvFile();
+  }
+
+  const activeApiKey = process.env.NVIDIA_API_KEY || clientApiKey;
+
+  if (!activeApiKey) {
     return new Response(JSON.stringify({ error: "NVIDIA_API_KEY is not set on the server." }), { 
       status: 500,
       headers: { "Content-Type": "application/json" }
     });
   }
 
-
   try {
     const response = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${process.env.NVIDIA_API_KEY}`,
+        "Authorization": `Bearer ${activeApiKey}`,
       },
       body: JSON.stringify({
         model: "meta/llama-3.1-8b-instruct",
