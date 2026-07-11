@@ -79,12 +79,16 @@ const Upload = () => {
   };
 
   return (
-    <main className="bg-[url('/images/bg-main.svg')] bg-cover min-h-screen">
+    <main className="bg-gradient min-h-screen relative overflow-hidden">
+      {/* Decorative background elements */}
+      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-400/20 rounded-full blur-[120px] -z-10 pointer-events-none"></div>
+      <div className="absolute bottom-[10%] right-[-5%] w-[30%] h-[30%] bg-pink-400/20 rounded-full blur-[100px] -z-10 pointer-events-none"></div>
+
       <Navbar />
 
-      <section className="main-section">
-        <div className="page-heading py-6">
-          <h1 className="text-gradient text-4xl font-bold mb-6 whitespace-nowrap">
+      <section className="main-section relative z-10 w-full max-w-[1400px] mx-auto px-4">
+        <div className="page-heading py-6 animate-in fade-in slide-in-from-bottom-8 duration-1000">
+          <h1 className="text-4xl md:text-5xl font-bold mb-4 tracking-tight text-gradient whitespace-nowrap">
             Smart Feedback for Your Dream Job
           </h1>
 
@@ -98,53 +102,53 @@ const Upload = () => {
               />
             </>
           ) : (
-            <h2 className="text-xl text-dark-200 mb-8">
+            <h2 className="text-lg md:text-xl text-gray-600 font-light mb-8 max-w-2xl mx-auto">
               Drop your resume for an ATS Score and personalized improvement tips
             </h2>
           )}
 
           {!isProcessing && (
-            <div className="w-full max-w-2xl mx-auto bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg p-8 animate-in fade-in">
+            <div className="w-full max-w-2xl mx-auto glass-panel p-10 animate-in fade-in zoom-in duration-700">
               <form
                 id="upload-form"
                 onSubmit={handleSubmit}
                 className="flex flex-col gap-6"
               >
                 <div className="form-div">
-                  <label htmlFor="company-name" className="text-lg font-medium mb-1">Company Name</label>
+                  <label htmlFor="company-name" className="text-sm font-semibold text-gray-700 mb-1 ml-1 uppercase tracking-wider">Company Name</label>
                   <input
                     type="text"
                     name="company-name"
                     id="company-name"
                     placeholder="Enter company name"
-                    className="transition-all hover:shadow-md focus:shadow-md"
+                    className="transition-all hover:shadow-md focus:shadow-md focus:ring-2 focus:ring-blue-400/50"
                     required
                   />
                 </div>
                 <div className="form-div">
-                  <label htmlFor="job-title" className="text-lg font-medium mb-1">Job Title</label>
+                  <label htmlFor="job-title" className="text-sm font-semibold text-gray-700 mb-1 ml-1 uppercase tracking-wider">Job Title</label>
                   <input
                     type="text"
                     name="job-title"
                     id="job-title"
                     placeholder="Enter job title"
-                    className="transition-all hover:shadow-md focus:shadow-md"
+                    className="transition-all hover:shadow-md focus:shadow-md focus:ring-2 focus:ring-blue-400/50"
                     required
                   />
                 </div>
                 <div className="form-div">
-                  <label htmlFor="job-description" className="text-lg font-medium mb-1">Job Description</label>
+                  <label htmlFor="job-description" className="text-sm font-semibold text-gray-700 mb-1 ml-1 uppercase tracking-wider">Job Description</label>
                   <textarea
                     rows={5}
                     name="job-description"
                     id="job-description"
                     placeholder="Paste job description here"
-                    className="transition-all hover:shadow-md focus:shadow-md"
+                    className="transition-all hover:shadow-md focus:shadow-md focus:ring-2 focus:ring-blue-400/50 resize-none"
                     required
                   />
                 </div>
                 <div className="form-div">
-                  <label htmlFor="uploader" className="text-lg font-medium mb-1">Upload Resume (PDF)</label>
+                  <label htmlFor="uploader" className="text-sm font-semibold text-gray-700 mb-1 ml-1 uppercase tracking-wider">Upload Resume (PDF)</label>
                   <FileUploader onFileSelect={handleFileSelect} />
                 </div>
                 <button 

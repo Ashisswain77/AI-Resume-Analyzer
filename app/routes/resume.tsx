@@ -79,28 +79,37 @@ const resume = () => {
   }, [id])
 
     return (
-        <main className="resume-nav">
-          <nav className="back-button fixed top-0 z-10">
-            <Link to="/" className="back-button">
-              <img src="/icons/back.svg" alt="logo" className="w-3 h-3" />
-              <span className="text-gray-800 text-sm font-semibold">Back To HomePage</span>
+        <main className="bg-gradient min-h-screen relative overflow-hidden">
+          {/* Decorative background elements */}
+          <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-400/20 rounded-full blur-[120px] -z-10 pointer-events-none"></div>
+          <div className="absolute bottom-[10%] right-[-5%] w-[30%] h-[30%] bg-pink-400/20 rounded-full blur-[100px] -z-10 pointer-events-none"></div>
+          
+          <nav className="fixed top-6 left-6 z-50">
+            <Link to="/" className="glass-panel flex flex-row items-center gap-3 px-6 py-3 rounded-full hover-scale shadow-lg">
+              <img src="/icons/back.svg" alt="back" className="w-4 h-4" />
+              <span className="text-gray-800 text-sm font-bold tracking-wide uppercase">Back To Home</span>
             </Link>
           </nav>
-          <div className="flex flex-row w-full max-lg:flex-col-reverse gap-6">
-            <section className="feedback-section bg-[url('/images/bg-small.svg')] bg-cover h-[100vh] sticky top-0 items-center justify-center">
+          
+          <div className="flex flex-col lg:flex-row w-full max-w-[1600px] mx-auto pt-24 px-6 gap-8 pb-12">
+            <section className="lg:w-5/12 xl:w-1/3 flex justify-center lg:sticky lg:top-24 h-fit">
               {imageUrl && resumeUrl && (
-                <div className="animate-in fade-in duration-1000 p-4 max-sm:m-0 h-[90%] max-wxl:h-fit w-fit">
+                <div className="animate-in fade-in slide-in-from-left-8 duration-1000 w-full glass-panel p-2 hover:shadow-2xl transition-all">
                   <a href={resumeUrl} target="_blank" rel="noopener noreferrer">
                     <img src={imageUrl}
-                         className="w-full h-full object-contain rounded-2xl"
+                         className="w-full h-auto object-contain rounded-xl border border-gray-100 shadow-inner"
                          title="resume"
                     />
                   </a>
                 </div>
               )}
             </section>
-            <section className="Resume-section">
-              <h2 className="text-4xl text-black font-bold">Resume Review</h2>
+            
+            <section className="lg:w-7/12 xl:w-2/3 flex flex-col gap-8">
+              <div className="animate-in fade-in slide-in-from-bottom-8 duration-700">
+                <h2 className="text-5xl text-gray-900 font-bold tracking-tight text-gradient mb-2">Resume Review</h2>
+                <p className="text-lg text-gray-500">Detailed AI analysis of your submission</p>
+              </div>
               {feedback ? (
                 <div className="flex flex-col gap-8 animate-in fade-in duration-1000">
                   <Summary feedback={feedback} />

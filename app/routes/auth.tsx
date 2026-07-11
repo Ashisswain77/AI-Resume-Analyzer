@@ -19,9 +19,13 @@ const Auth = () => {
   }, [auth.isAuthenticated, next]);
 
   return (
-    <main className="bg-[url('/images/bg-auth.svg')] bg-cover min-h-screen flex items-center justify-center">
-      <div className="gradient-border shadow-lg">
-        <section className="flex flex-col gap-8 bg-white rounded-2xl p-10">
+    <main className="bg-gradient min-h-screen relative overflow-hidden flex items-center justify-center">
+      {/* Decorative background elements */}
+      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-400/20 rounded-full blur-[120px] -z-10 pointer-events-none"></div>
+      <div className="absolute bottom-[10%] right-[-5%] w-[30%] h-[30%] bg-pink-400/20 rounded-full blur-[100px] -z-10 pointer-events-none"></div>
+
+      <div className="w-full max-w-2xl px-4 animate-in fade-in zoom-in duration-700">
+        <section className="glass-panel flex flex-col gap-10 p-12">
           {isLoggedOut && (
             <div className="bg-green-50 border border-green-200 text-green-800 rounded-lg p-4 mb-4 flex items-center">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2">
@@ -42,11 +46,11 @@ const Auth = () => {
                 <p>Signing you in...</p>
               </button>
             ) : auth.isAuthenticated ? (
-              <button className="logout-button text-3xl font-semibold w-[600px] max-md:w-full py-4 px-8" onClick={auth.signOut}>
+              <button className="logout-button hover-scale text-2xl font-semibold w-full py-4 px-8" onClick={auth.signOut}>
                 <p>Log Out</p>
               </button>
             ) : (
-              <button className="auth-button" onClick={auth.signIn}>
+              <button className="auth-button hover-scale w-full" onClick={auth.signIn}>
                 <p>Log In</p>
               </button>
             )}

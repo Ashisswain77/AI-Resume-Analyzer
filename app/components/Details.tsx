@@ -178,7 +178,7 @@ const CategoryContent = ({ tips }: { tips: Tip[] }) => {
 
 const Details = ({ feedback }: DetailsProps) => {
   return (
-    <div className="bg-white rounded-2xl shadow-md w-full p-6">
+    <div className="glass-panel w-full p-8 transition-all hover:shadow-2xl">
       <h2 className="text-3xl font-bold mb-4">Detailed Feedback</h2>
       
       <Accordion className="space-y-4">

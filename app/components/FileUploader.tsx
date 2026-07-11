@@ -25,10 +25,11 @@ const FileUploader = ({onFileSelect}: FileUploaderProps) => {
 
   const file = acceptedFiles[0] || null;
     return (
-        <div className="w-full gradient-border">
-          <div {...getRootProps()}>
+        <div className="w-full relative group">
+          <div className="absolute -inset-1 bg-gradient-to-r from-blue-400 to-indigo-500 rounded-[24px] blur opacity-20 group-hover:opacity-40 transition duration-1000 group-hover:duration-200"></div>
+          <div {...getRootProps()} className={`relative w-full bg-white/60 backdrop-blur-md border-2 border-dashed rounded-[20px] transition-all duration-300 p-8 text-center cursor-pointer ${isDragActive ? 'border-blue-500 bg-blue-50/50' : 'border-gray-300 hover:border-blue-400'}`}>
             <input {...getInputProps()} />
-            <div className="space-y-10 cursor-pointer">
+            <div className="space-y-6">
               {file ? (
                 <div className="uploader-selected-file" onClick={(e) => {e.stopPropagation();} }>
 
@@ -47,18 +48,17 @@ const FileUploader = ({onFileSelect}: FileUploaderProps) => {
                 </div>
               ): (
                 <div>
-                  <div className="mx-auto w-16 h-16 flex items-center justify-center mb-2">
-                    <img src="/icons/info.svg" alt="upload" className="size-20" />
+                  <div className="mx-auto w-16 h-16 flex items-center justify-center mb-4 bg-blue-100 rounded-full group-hover:scale-110 transition-transform duration-500">
+                    <img src="/icons/info.svg" alt="upload" className="w-8 h-8 opacity-70" />
                   </div>
-                    <p className="text-lg text-gray-500">
-                      <span className="font-semibold">
+                    <p className="text-lg text-gray-700">
+                      <span className="font-semibold text-blue-600">
                         Click to upload
                       </span> or drag and drop
                     </p>
-                  <p className="text-lg text-gray-500">PDF (MAX {formatSize(maxFileSize)})</p>
+                  <p className="text-sm text-gray-500 mt-2">PDF (MAX {formatSize(maxFileSize)})</p>
                 </div>
               )}
-
             </div>
           </div>
         </div>
