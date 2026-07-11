@@ -14,7 +14,7 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export default function Home() {
-  const { auth, kv } = usePuterStore();
+  const { auth, kv, fs } = usePuterStore();
   const navigate = useNavigate();
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [loadingResumes, setLoadingResumes] = useState(false);
@@ -45,6 +45,28 @@ export default function Home() {
 
   const handleDelete = (id: string) => {
     setResumes((prev) => prev.filter((r) => r.id !== id));
+  };
+
+  const handleDeleteAll = async () => {
+    if (confirm("Are you sure you want to permanently delete ALL resume reviews? This will also delete all uploaded resume files. This action cannot be undone.")) {
+      setLoadingResumes(true);
+      try {
+        for (const resume of resumes) {
+          await kv.delete(`resume:${resume.id}`);
+          if (resume.resumePath) {
+            try { await fs.delete(resume.resumePath); } catch {}
+          }
+          if (resume.imagePath) {
+            try { await fs.delete(resume.imagePath); } catch {}
+          }
+        }
+        setResumes([]);
+      } catch (err) {
+        console.error("Failed to delete all resumes:", err);
+      } finally {
+        setLoadingResumes(false);
+      }
+    }
   };
 
   return (
@@ -78,8 +100,20 @@ export default function Home() {
         )}
 
         {!loadingResumes && resumes.length > 0 && (
-          <div className="w-full">
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8 justify-items-center w-full mt-10">
+          <div className="w-full flex flex-col gap-4 animate-in fade-in duration-700">
+            <div className="flex justify-end w-full max-w-[1400px] mx-auto px-4">
+              <button
+                onClick={handleDeleteAll}
+                className="logout-button hover-scale text-sm font-semibold py-2.5 px-6 flex items-center gap-2"
+              >
+                <span>Delete All Reviews</span>
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+              </button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8 justify-items-center w-full mt-6">
               {resumes.map((resume, index) => (
                 <div key={resume.id} style={{ animationDelay: `${index * 100}ms` }} className="animate-in fade-in slide-in-from-bottom-8 duration-700 fill-mode-both w-full flex justify-center">
                   <ResumeCard resume={resume} onDelete={handleDelete} />

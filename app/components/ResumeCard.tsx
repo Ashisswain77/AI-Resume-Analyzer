@@ -33,8 +33,8 @@ const ResumeCard = ({
     if (confirm("Are you sure you want to delete this resume review? This action cannot be undone.")) {
       setIsDeleting(true);
       try {
-        // Delete key-value record
-        await kv.del(`resume:${id}`);
+        // Delete key-value record using kv.delete instead of invalid kv.del
+        await kv.delete(`resume:${id}`);
         // Delete original resume and rendering image from Puter Filesystem
         if (resumePath) await fs.delete(resumePath);
         if (imagePath) await fs.delete(imagePath);
