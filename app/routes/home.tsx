@@ -43,6 +43,10 @@ export default function Home() {
     loadResumes();
   }, []);
 
+  const handleDelete = (id: string) => {
+    setResumes((prev) => prev.filter((r) => r.id !== id));
+  };
+
   return (
     <main className="bg-gradient min-h-screen relative overflow-hidden">
       {/* Decorative background elements */}
@@ -78,7 +82,7 @@ export default function Home() {
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8 justify-items-center w-full mt-10">
               {resumes.map((resume, index) => (
                 <div key={resume.id} style={{ animationDelay: `${index * 100}ms` }} className="animate-in fade-in slide-in-from-bottom-8 duration-700 fill-mode-both w-full flex justify-center">
-                  <ResumeCard resume={resume} />
+                  <ResumeCard resume={resume} onDelete={handleDelete} />
                 </div>
               ))}
             </div>

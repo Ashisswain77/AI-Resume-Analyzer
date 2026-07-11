@@ -3,9 +3,8 @@ import { useState, type FormEvent } from 'react';
 import FileUploader from '~/components/FileUploader';
 import { usePuterStore } from '~/lib/puter';
 import {useNavigate} from 'react-router';
-import { convertPdfToImage } from '~/lib/pdf2img';
+import { convertPdfToImage, extractTextFromPdf } from '~/lib/pdf2img';
 import { generateUUID } from '~/lib/utils';
-import { prepareInstructions } from '../../constants';
 
 const Upload = () => {
   const {auth, isLoading, fs, ai, kv} = usePuterStore();
@@ -37,7 +36,7 @@ const Upload = () => {
     setStatusText('Preparing Data...');
 
     const uuid = generateUUID();
-    const data = {
+    const data: any = {
       id: uuid,
       resumePath: uploadedFile.path,
       imagePath: uploadedImage.path,
@@ -47,16 +46,26 @@ const Upload = () => {
     await kv.set( `resume:${uuid}`, JSON.stringify(data));
     setStatusText('Analyzing...');
 
-    const feedback = await ai.feedback(
-      uploadedFile.path,
-      prepareInstructions({jobTitle, jobDescription}),
-    )
-    if(!feedback) return setStatusText('ERROR: Failed to analyze resume');
+    try {
+      const resumeText = await extractTextFromPdf(file);
+      const response = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jobTitle, jobDescription, resumeText })
+      });
 
-    const feedbackText = feedback.message.content === 'string'
-    ? feedback.message.content : feedback.message.content[0].text;
+      if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || 'Failed to analyze resume');
+      }
 
-    data.feedback = JSON.parse(feedbackText);
+      const result = await response.json();
+      data.feedback = JSON.parse(result.feedback);
+    } catch (error: any) {
+      console.error(error);
+      return setStatusText(`ERROR: ${error.message || 'Failed to analyze resume'}`);
+    }
+
     await kv.set( `resume:${uuid}`, JSON.stringify(data));
     setStatusText('Analysis complete, redirecting...');
     console.log(data);

@@ -95,86 +95,88 @@ const CategoryHeader = ({ title, categoryScore }: { title: string; categoryScore
 
 // CategoryContent component for displaying tips
 const CategoryContent = ({ tips }: { tips: Tip[] }) => {
-  // Separate tips by type
   const goodTips = tips.filter(tip => tip.type === "good");
   const improveTips = tips.filter(tip => tip.type === "improve");
 
   return (
-    <div className="space-y-4">
-      {/* Tips grid */}
-      <div className="grid grid-cols-2 gap-4">
-        {tips.map((tip, index) => (
-          <div key={index} className="flex items-start gap-2">
-            {tip.type === "good" ? (
-              <svg 
-                xmlns="http://www.w3.org/2000/svg" 
-                className="w-5 h-5 text-green-600 mt-0.5" 
-                viewBox="0 0 20 20" 
-                fill="currentColor"
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 w-full mt-2">
+      {/* What You're Doing Well Column */}
+      <div className="flex flex-col gap-4">
+        <h4 className="text-sm font-bold text-green-800 uppercase tracking-wider flex items-center gap-2 mb-1">
+          <span className="w-2.5 h-2.5 rounded-full bg-green-500"></span>
+          Strengths
+        </h4>
+        {goodTips.length > 0 ? (
+          <div className="flex flex-col gap-3">
+            {goodTips.map((tip, index) => (
+              <div 
+                key={index} 
+                className="bg-green-50/20 border border-green-100/50 rounded-xl p-4 flex flex-col gap-1 transition-all hover:bg-green-50/40"
               >
-                <path 
-                  fillRule="evenodd" 
-                  d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" 
-                  clipRule="evenodd" 
-                />
-              </svg>
-            ) : (
-              <svg 
-                xmlns="http://www.w3.org/2000/svg" 
-                className="w-5 h-5 text-yellow-600 mt-0.5" 
-                viewBox="0 0 20 20" 
-                fill="currentColor"
-              >
-                <path 
-                  fillRule="evenodd" 
-                  d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" 
-                  clipRule="evenodd" 
-                />
-              </svg>
-            )}
-            <p className={cn(
-              "text-base", 
-              tip.type === "good" ? "text-green-700" : "text-yellow-700"
-            )}>
-              {tip.tip}
-            </p>
+                <div className="flex items-center gap-2">
+                  <svg 
+                    xmlns="http://www.w3.org/2000/svg" 
+                    className="w-4 h-4 text-green-600 flex-shrink-0" 
+                    viewBox="0 0 20 20" 
+                    fill="currentColor"
+                  >
+                    <path 
+                      fillRule="evenodd" 
+                      d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" 
+                      clipRule="evenodd" 
+                    />
+                  </svg>
+                  <p className="font-semibold text-green-900 text-sm">{tip.tip}</p>
+                </div>
+                <p className="text-xs text-green-700/90 leading-relaxed pl-6">{tip.explanation}</p>
+              </div>
+            ))}
           </div>
-        ))}
+        ) : (
+          <p className="text-sm text-gray-400 italic pl-2">No specific strengths listed.</p>
+        )}
       </div>
 
-      {/* Explanation boxes */}
-      <div className="space-y-3">
-        {goodTips.length > 0 && (
-          <div className="bg-green-50 border border-green-200 rounded-lg p-3">
-            <h4 className="text-base font-medium text-green-800 mb-2">What You're Doing Well</h4>
-            <div className="space-y-2">
-              {goodTips.map((tip, index) => (
-                <div key={index} className="text-base text-green-700">
-                  <p className="font-medium">{tip.tip}</p>
-                  <p className="text-green-600">{tip.explanation}</p>
+      {/* Areas to Improve Column */}
+      <div className="flex flex-col gap-4">
+        <h4 className="text-sm font-bold text-amber-800 uppercase tracking-wider flex items-center gap-2 mb-1">
+          <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+          Recommendations
+        </h4>
+        {improveTips.length > 0 ? (
+          <div className="flex flex-col gap-3">
+            {improveTips.map((tip, index) => (
+              <div 
+                key={index} 
+                className="bg-amber-50/20 border border-amber-100/50 rounded-xl p-4 flex flex-col gap-1 transition-all hover:bg-amber-50/40"
+              >
+                <div className="flex items-center gap-2">
+                  <svg 
+                    xmlns="http://www.w3.org/2000/svg" 
+                    className="w-4 h-4 text-amber-600 flex-shrink-0" 
+                    viewBox="0 0 20 20" 
+                    fill="currentColor"
+                  >
+                    <path 
+                      fillRule="evenodd" 
+                      d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" 
+                      clipRule="evenodd" 
+                    />
+                  </svg>
+                  <p className="font-semibold text-amber-900 text-sm">{tip.tip}</p>
                 </div>
-              ))}
-            </div>
+                <p className="text-xs text-amber-700/90 leading-relaxed pl-6">{tip.explanation}</p>
+              </div>
+            ))}
           </div>
-        )}
-
-        {improveTips.length > 0 && (
-          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
-            <h4 className="text-base font-medium text-yellow-800 mb-2">Areas to Improve</h4>
-            <div className="space-y-2">
-              {improveTips.map((tip, index) => (
-                <div key={index} className="text-base text-yellow-700">
-                  <p className="font-medium">{tip.tip}</p>
-                  <p className="text-yellow-600">{tip.explanation}</p>
-                </div>
-              ))}
-            </div>
-          </div>
+        ) : (
+          <p className="text-sm text-gray-400 italic pl-2">No improvement items required.</p>
         )}
       </div>
     </div>
   );
 };
+
 
 const Details = ({ feedback }: DetailsProps) => {
   return (

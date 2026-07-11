@@ -105,13 +105,13 @@ const resume = () => {
               )}
             </section>
             
-            <section className="lg:w-7/12 xl:w-2/3 flex flex-col gap-8">
-              <div className="animate-in fade-in slide-in-from-bottom-8 duration-700">
-                <h2 className="text-5xl text-gray-900 font-bold tracking-tight text-gradient mb-2">Resume Review</h2>
-                <p className="text-lg text-gray-500">Detailed AI analysis of your submission</p>
+            <section className="lg:w-7/12 xl:w-2/3 flex flex-col gap-6">
+              <div className="animate-in fade-in slide-in-from-bottom-8 duration-700 mb-2">
+                <h2 className="text-3xl sm:text-4xl md:text-5xl text-gray-900 font-extrabold tracking-tight text-gradient mb-2">Resume Review</h2>
+                <p className="text-base sm:text-lg text-gray-500">Detailed AI analysis of your submission</p>
               </div>
               {feedback ? (
-                <div className="flex flex-col gap-8 animate-in fade-in duration-1000">
+                <div className="flex flex-col gap-6 animate-in fade-in duration-1000">
                   <Summary feedback={feedback} />
                   <ATS score={feedback.ATS.score || 0} suggestions={feedback.ATS.tips || []} />
                   <Details feedback={feedback} />
