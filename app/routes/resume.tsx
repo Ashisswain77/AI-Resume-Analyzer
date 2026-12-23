@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router';
-import { AlignLeft, ArrowLeft, BriefcaseBusiness, Eye, FileSearch, Plus, X } from 'lucide-react';
+import { Navigate, useParams } from 'react-router';
+import { AlignLeft, BriefcaseBusiness, Eye, FileSearch, X } from 'lucide-react';
 import { usePuterStore } from '~/lib/puter';
+import Navbar from '~/components/Navbar';
 import ResumePreview from '~/components/ResumePreview';
 import Summary from '~/components/Summary';
 import Details from '~/components/Details';
@@ -13,25 +14,6 @@ export const meta = () => [
   { title: 'Resume review | Resumind' },
   { name: 'description', content: 'Your resume scores and job-specific feedback' },
 ];
-
-function ReviewHeader() {
-  return (
-    <header className="review-header">
-      <nav className="review-width" aria-label="Review navigation">
-        <Link to="/" className="review-brand" aria-label="Resumind home">
-          <svg viewBox="0 0 36 36" width="34" height="34" fill="none" aria-hidden="true">
-            <path fill="#aaa3ff" d="M4 9.5 17 2a2 2 0 0 1 2 0l13 7.5v5L18 23 4 14.5z" />
-            <path fill="#776bf5" d="m4 9.5 14 8 14-8v8l-14 8-14-8z" />
-            <path fill="currentColor" d="m4 20 14 8 14-8v6.5L19 34a2 2 0 0 1-2 0L4 26.5z" />
-          </svg>
-          <span>Resumind</span>
-        </Link>
-        <Link to="/" className="review-back"><ArrowLeft size={17} /> Dashboard</Link>
-        <Link to="/upload" className="review-btn review-primary"><Plus size={18} /> New review</Link>
-      </nav>
-    </header>
-  );
-}
 
 function ReviewState({ message }: { message?: string }) {
   return (
@@ -162,7 +144,7 @@ export default function ResumeReview() {
   const { auth, isLoading, error } = usePuterStore();
   return (
     <main className="review-page">
-      <ReviewHeader />
+      <Navbar page="review" />
       {isLoading ? <ReviewState /> : error && !auth.isAuthenticated ? (
         <ReviewState message="We couldn’t connect to your account. Please try again." />
       ) : !auth.isAuthenticated ? (

@@ -1,39 +1,40 @@
-import {Link} from 'react-router';
+import { Link, useNavigate } from 'react-router';
+import { ArrowLeft, LogOut, Plus } from 'lucide-react';
 import { usePuterStore } from '~/lib/puter';
-import { useNavigate } from 'react-router';
+import './workspace.css';
 
-const Navbar = () => {
-    const { auth } = usePuterStore();
-    const navigate = useNavigate();
+export default function Navbar({ page }: { page: 'dashboard' | 'upload' | 'review' }) {
+  const { auth, isLoading } = usePuterStore();
+  const navigate = useNavigate();
 
-    const handleLogout = async () => {
-        await auth.signOut();
-        navigate('/auth?logout=true');
-    };
+  async function signOut() {
+    await auth.signOut();
+    if (!usePuterStore.getState().error) navigate('/auth?logout=true', { replace: true });
+  }
 
-    return (
-        <nav className="sticky top-4 z-50 glass-panel flex flex-row justify-between items-center px-10 py-4 w-full max-w-[1200px] mx-auto mb-8 transition-all duration-300">
-          <Link to="/" className="group">
-            <p className="text-2xl font-black text-gradient tracking-wide group-hover:scale-105 transition-transform duration-300">RESUMIND</p>
-          </Link>
-          <div className="flex gap-4">
-            <Link to="/upload" className="primary-button w-fit hover-scale font-medium">
-              Upload Resume
-            </Link>
-            <button 
-              onClick={handleLogout} 
-              className="logout-button w-fit flex items-center gap-2 hover-scale font-medium"
-            >
-              <span>Logout</span>
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-                <polyline points="16 17 21 12 16 7"></polyline>
-                <line x1="21" y1="12" x2="9" y2="12"></line>
-              </svg>
-            </button>
-          </div>
-        </nav>
-    )
-};
-
-export default Navbar;
+  return (
+    <header className="review-header">
+      <nav className="review-width" aria-label="Main navigation">
+        <Link to="/" className="review-brand" aria-label="Resumind home">
+          <svg viewBox="0 0 36 36" width="34" height="34" fill="none" aria-hidden="true">
+            <path fill="#aaa3ff" d="M4 9.5 17 2a2 2 0 0 1 2 0l13 7.5v5L18 23 4 14.5z" />
+            <path fill="#776bf5" d="m4 9.5 14 8 14-8v8l-14 8-14-8z" />
+            <path fill="currentColor" d="m4 20 14 8 14-8v6.5L19 34a2 2 0 0 1-2 0L4 26.5z" />
+          </svg>
+          <span>Resumind</span>
+        </Link>
+        {page !== 'dashboard' && (
+          <Link to="/" className="review-back"><ArrowLeft size={17} /> Dashboard</Link>
+        )}
+        {page !== 'upload' && (
+          <Link to="/upload" className="review-btn review-primary"><Plus size={18} /> New review</Link>
+        )}
+        {page !== 'review' && auth.isAuthenticated && (
+          <button className="review-logout" aria-label="Log out" title="Log out" disabled={isLoading} onClick={signOut}>
+            <LogOut size={18} /> <span>Log out</span>
+          </button>
+        )}
+      </nav>
+    </header>
+  );
+}

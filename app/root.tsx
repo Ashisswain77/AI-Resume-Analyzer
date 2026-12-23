@@ -13,6 +13,8 @@ import { usePuterStore } from '~/lib/puter';
 import React, { useEffect, useState } from "react";
 
 
+export const meta = () => [{ title: "Resumind" }];
+
 export const links: Route.LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
   {
@@ -41,7 +43,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <Meta />
         <Links />
-        <title>Resumind</title>
       </head>
       <body>
         <script src="https://js.puter.com/v2/"></script>

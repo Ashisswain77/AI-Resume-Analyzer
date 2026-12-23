@@ -1,68 +1,64 @@
-import {useState, useCallback} from "react";
-import {useDropzone} from 'react-dropzone';
+import { useState } from 'react';
+import { useDropzone } from 'react-dropzone';
+import { CircleAlert, CircleCheck, X } from 'lucide-react';
 import { formatSize } from '~/lib/utils';
+import ResumeIllustration from './ResumeIllustration';
 
 interface FileUploaderProps {
-  onFileSelect?: (file: File | null) => void;
+  file: File | null;
+  disabled: boolean;
+  onFileSelect: (file: File | null) => void;
 }
 
-const FileUploader = ({onFileSelect}: FileUploaderProps) => {
-
-  const onDrop = useCallback((acceptedFiles: File[]) => {
-    const file  = acceptedFiles[0] || null;
-
-    onFileSelect?.(file);
-  }, [onFileSelect]);
-
-  const maxFileSize = 20 * 1024 * 1024;
-
-  const {getRootProps, getInputProps, isDragActive, acceptedFiles} = useDropzone({
-    onDrop,
+export default function FileUploader({ file, disabled, onFileSelect }: FileUploaderProps) {
+  const [error, setError] = useState('');
+  const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
+    disabled,
     multiple: false,
-    accept: {'application/pdf': ['.pdf']},
-    maxSize: maxFileSize,
-  })
+    accept: { 'application/pdf': ['.pdf'] },
+    minSize: 1,
+    maxSize: 20 * 1024 * 1024,
+    onDrop(accepted, rejected) {
+      if (rejected.length) {
+        const code = rejected[0].errors[0].code;
+        setError(code === 'file-too-large' ? 'Choose a PDF smaller than 20 MB.'
+          : code === 'file-too-small' ? 'This PDF is empty. Choose another file.'
+          : 'Choose one PDF file.');
+        return;
+      }
+      if (accepted.length) {
+        setError('');
+        onFileSelect(accepted[0]);
+      }
+    },
+  });
 
-  const file = acceptedFiles[0] || null;
-    return (
-        <div className="w-full relative group">
-          <div className="absolute -inset-1 bg-gradient-to-r from-blue-400 to-indigo-500 rounded-[24px] blur opacity-20 group-hover:opacity-40 transition duration-1000 group-hover:duration-200"></div>
-          <div {...getRootProps()} className={`relative w-full bg-white/60 backdrop-blur-md border-2 border-dashed rounded-[20px] transition-all duration-300 p-8 text-center cursor-pointer ${isDragActive ? 'border-blue-500 bg-blue-50/50' : 'border-gray-300 hover:border-blue-400'}`}>
-            <input {...getInputProps()} />
-            <div className="space-y-6">
-              {file ? (
-                <div className="uploader-selected-file" onClick={(e) => {e.stopPropagation();} }>
-
-                  <img src="/images/pdf.png" alt="pdf" className="size-10" />
-                  <div className="flex items-center space-x-3">
-                    <div>
-                      <p className="text-sm font-medium text-gray-700 truncate max-w-xs">{file.name}</p>
-                      <p className="text-sm text-gray-500">{formatSize(file.size)}</p>
-                    </div>
-                  </div>
-                  <button className="p-2 cursor-pointer" onClick={(e) => {
-                    onFileSelect?.(null);
-                  }}>
-                    <img src="/icons/cross.svg" alt="remove" className="w-4 h-4" />
-                  </button>
-                </div>
-              ): (
-                <div>
-                  <div className="mx-auto w-16 h-16 flex items-center justify-center mb-4 bg-blue-100 rounded-full group-hover:scale-110 transition-transform duration-500">
-                    <img src="/icons/info.svg" alt="upload" className="w-8 h-8 opacity-70" />
-                  </div>
-                    <p className="text-lg text-gray-700">
-                      <span className="font-semibold text-blue-600">
-                        Click to upload
-                      </span> or drag and drop
-                    </p>
-                  <p className="text-sm text-gray-500 mt-2">PDF (MAX {formatSize(maxFileSize)})</p>
-                </div>
-              )}
-            </div>
-          </div>
+  return (
+    <div className="upload-picker">
+      <input {...getInputProps({ 'aria-hidden': true })} />
+      {file ? (
+        <div className="upload-selected">
+          <button type="button" className="review-icon" aria-label="Remove PDF" title="Remove PDF"
+            disabled={disabled} onClick={() => { setError(''); onFileSelect(null); }}>
+            <X size={19} />
+          </button>
+          <CircleCheck size={38} />
+          <p>{file.name}</p>
+          <span>PDF · {formatSize(file.size)}</span>
+          <button type="button" className="review-btn" onClick={open} disabled={disabled}>Change PDF</button>
         </div>
-    );
-};
-
-export default FileUploader;
+      ) : (
+        <div {...getRootProps({
+          role: 'button', 'aria-label': 'Choose PDF or drop a resume here, up to 20 MB',
+          className: `upload-drop${isDragActive ? ' dragging' : ''}`,
+        })}>
+          <ResumeIllustration upload />
+          <p>{isDragActive ? 'Drop your PDF here' : 'Drag and drop your resume'}</p>
+          <span>PDF only · Up to 20 MB</span>
+          <span className="review-btn">Choose PDF</span>
+        </div>
+      )}
+      {error && <p className="review-notice" role="alert"><CircleAlert size={17} />{error}</p>}
+    </div>
+  );
+}

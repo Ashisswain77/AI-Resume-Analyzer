@@ -1,42 +1,50 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
-import Navbar from '~/components/Navbar';
+import { Link, useNavigate } from 'react-router';
+import { BriefcaseBusiness, CircleAlert, FileText, ShieldCheck, Sparkles } from 'lucide-react';
+import Workspace from '~/components/Workspace';
 import FileUploader from '~/components/FileUploader';
 import { usePuterStore } from '~/lib/puter';
 import { convertPdfToImage, extractTextFromPdf } from '~/lib/pdf2img';
 import { generateUUID } from '~/lib/utils';
+import './upload.css';
 
-const Upload = () => {
-  const { auth, isLoading, fs, kv } = usePuterStore();
+export const meta = () => [
+  { title: 'New review | Resumind' },
+  { name: 'description', content: 'Upload a PDF resume and add a job description for tailored feedback.' },
+];
+
+const steps = ['Reading your PDF…', 'Analyzing your resume with Gemini…', 'Saving your review…'];
+
+function UploadForm() {
+  const { fs, kv } = usePuterStore();
   const navigate = useNavigate();
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [statusText, setStatusText] = useState('');
+  const [step, setStep] = useState(0);
   const [error, setError] = useState('');
   const [file, setFile] = useState<File | null>(null);
+  const [length, setLength] = useState(0);
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isProcessing || isLoading || !file) return;
-    if (!auth.isAuthenticated) {
-      navigate('/auth?next=/upload');
-      return;
-    }
+    if (step || !file) return;
 
     const form = new FormData(event.currentTarget);
     const companyName = String(form.get('company-name') ?? '').trim();
     const jobTitle = String(form.get('job-title') ?? '').trim();
     const jobDescription = String(form.get('job-description') ?? '').trim();
+    if (!companyName || !jobTitle || !jobDescription) {
+      setError('Enter the company, job title and job description.');
+      return;
+    }
 
     setError('');
-    setIsProcessing(true);
     try {
-      setStatusText('Reading your resume...');
+      setStep(1);
       const resumeText = (await extractTextFromPdf(file)).trim();
       if (!resumeText) {
         throw new Error('No readable text found. Please use a PDF with selectable text.');
       }
 
-      setStatusText('Analyzing your resume with Gemini 3.5 Flash-Lite...');
+      setStep(2);
       const response = await fetch('/api/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -47,7 +55,7 @@ const Upload = () => {
         throw new Error(result?.error || 'Analysis failed. Please try again.');
       }
 
-      setStatusText('Saving your review...');
+      setStep(3);
       const preview = await convertPdfToImage(file);
       if (!preview.file) throw new Error('Unable to create the PDF preview.');
       URL.revokeObjectURL(preview.imageUrl);
@@ -68,104 +76,68 @@ const Upload = () => {
       navigate(`/resume/${id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to finish the review. Please try again.');
-    } finally {
-      setIsProcessing(false);
+      setStep(0);
     }
-  };
+  }
 
   return (
-    <main className="bg-gradient min-h-screen relative overflow-hidden">
-      {/* Decorative background elements */}
-      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-400/20 rounded-full blur-[120px] -z-10 pointer-events-none"></div>
-      <div className="absolute bottom-[10%] right-[-5%] w-[30%] h-[30%] bg-pink-400/20 rounded-full blur-[100px] -z-10 pointer-events-none"></div>
-
-      <Navbar />
-
-      <section className="main-section relative z-10 w-full max-w-[1400px] mx-auto px-4">
-        <div className="page-heading w-full min-w-0 py-6 animate-in fade-in slide-in-from-bottom-8 duration-1000">
-          <h1 className="text-4xl md:text-5xl font-bold mb-4 tracking-tight text-gradient">
-            Smart Feedback for Your Dream Job
-          </h1>
-
-          {isProcessing ? (
-            <>
-              <h2 role="status" className="text-xl mb-6 text-gray-600 animate-in fade-in">{statusText}</h2>
-              <img
-                src="/images/resume-scan.gif"
-                alt="Scanning..."
-                className="w-full max-w-md mx-auto rounded-2xl shadow-lg animate-in fade-in"
-              />
-            </>
-          ) : (
-            <h2 className="text-lg md:text-xl text-gray-600 font-light mb-8 max-w-2xl mx-auto">
-              Drop your resume for an ATS Score and personalized improvement tips
-            </h2>
-          )}
-
-          {error && <p role="alert" className="text-red-700 font-medium">{error}</p>}
-          <div hidden={isProcessing} className="w-full max-w-2xl mx-auto glass-panel p-5 sm:p-10">
-            <form
-              id="upload-form"
-              onSubmit={handleSubmit}
-              className="flex flex-col gap-6"
-            >
-              <div className="form-div">
-                <label htmlFor="company-name" className="text-sm font-semibold text-gray-700 mb-1 ml-1 uppercase tracking-wider">Company Name</label>
-                <input
-                  type="text"
-                  name="company-name"
-                  id="company-name"
-                  placeholder="Enter company name"
-                  className="transition-all hover:shadow-md focus:shadow-md focus:ring-2 focus:ring-blue-400/50"
-                  required
-                />
-              </div>
-              <div className="form-div">
-                <label htmlFor="job-title" className="text-sm font-semibold text-gray-700 mb-1 ml-1 uppercase tracking-wider">Job Title</label>
-                <input
-                  type="text"
-                  name="job-title"
-                  id="job-title"
-                  maxLength={300}
-                  placeholder="Enter job title"
-                  className="transition-all hover:shadow-md focus:shadow-md focus:ring-2 focus:ring-blue-400/50"
-                  required
-                />
-              </div>
-              <div className="form-div">
-                <label htmlFor="job-description" className="text-sm font-semibold text-gray-700 mb-1 ml-1 uppercase tracking-wider">Job Description</label>
-                <textarea
-                  rows={5}
-                  name="job-description"
-                  id="job-description"
-                  maxLength={30000}
-                  placeholder="Paste job description here"
-                  className="transition-all hover:shadow-md focus:shadow-md focus:ring-2 focus:ring-blue-400/50 resize-none"
-                  required
-                />
-              </div>
-              <div className="form-div">
-                <label htmlFor="uploader" className="text-sm font-semibold text-gray-700 mb-1 ml-1 uppercase tracking-wider">Upload Resume (PDF)</label>
-                <FileUploader onFileSelect={setFile} />
-              </div>
-              <p className="text-sm text-gray-600">
-                Gemini analyzes the extracted resume text and job details. Puter saves your PDF, preview and review.
-                On the Gemini free tier, use only synthetic or fully anonymized documents and job descriptions.
-                Leave out personal, sensitive and confidential information.
-              </p>
-              <button
-                className="primary-button mt-4 py-3 text-lg font-semibold transition-all hover:primary-gradient-hover"
-                type="submit"
-                disabled={!file || isProcessing || isLoading}
-              >
-                Analyze Resume
-              </button>
-            </form>
+    <form id="upload-form" onSubmit={handleSubmit} className="upload-form">
+      <section className="review-panel upload-document" aria-labelledby="resume-heading">
+        <h2 id="resume-heading"><FileText size={21} /> Resume</h2>
+        <FileUploader file={file} disabled={!!step} onFileSelect={next => { setFile(next); setError(''); }} />
+        <div className="upload-privacy">
+          <ShieldCheck size={19} />
+          <div>
+            <h3>Before you upload</h3>
+            <p>On the Gemini free tier, use only synthetic or fully anonymized resumes and job descriptions. Remove personal, sensitive and confidential information.</p>
+            <p>Gemini analyzes the resume text and job details. Puter stores your PDF, preview and review.</p>
           </div>
         </div>
       </section>
-    </main>
+      <section className="review-panel upload-job" aria-labelledby="job-heading">
+        <h2 id="job-heading"><BriefcaseBusiness size={21} /> Job details</h2>
+        <fieldset disabled={!!step}>
+          <div>
+            <label htmlFor="company-name">Company name</label>
+            <input id="company-name" name="company-name" placeholder="e.g. Acme" required />
+          </div>
+          <div>
+            <label htmlFor="job-title">Job title</label>
+            <input id="job-title" name="job-title" placeholder="e.g. Frontend Developer" maxLength={300} required />
+          </div>
+          <div className="upload-description">
+            <label htmlFor="job-description">Job description</label>
+            <textarea
+              id="job-description" name="job-description" rows={8} maxLength={30000}
+              placeholder="Paste the responsibilities, requirements and skills from the job posting."
+              onChange={event => setLength(event.target.value.length)}
+              aria-describedby="description-length" required
+            />
+            <span id="description-length">{length.toLocaleString('en-US')} / 30,000</span>
+          </div>
+        </fieldset>
+        {error && <p className="review-notice" role="alert"><CircleAlert size={17} />{error}</p>}
+        <div className="upload-actions">
+          {step ? (
+            <div className="upload-progress" role="status">
+              <span className="review-spinner" />
+              {steps[step - 1]}
+              <span>{step} / {steps.length}</span>
+            </div>
+          ) : (
+            <>
+              <Link to="/" className="review-btn">Cancel</Link>
+              <button className="review-btn review-primary" type="submit" disabled={!file}>
+                <Sparkles size={18} /> Analyze resume
+              </button>
+            </>
+          )}
+        </div>
+      </section>
+    </form>
   );
-};
+}
 
-export default Upload;
+export default function Upload() {
+  return <Workspace page="upload"><UploadForm /></Workspace>;
+}
