@@ -1,62 +1,27 @@
-import { useEffect, useRef, useState } from "react";
-
-const ScoreGauge = ({ score = 75 }: { score: number }) => {
-  const [pathLength, setPathLength] = useState(0);
-  const pathRef = useRef<SVGPathElement>(null);
-
-  const percentage = score / 100;
-
-  useEffect(() => {
-    if (pathRef.current) {
-      setPathLength(pathRef.current.getTotalLength());
-    }
-  }, []);
-
+export default function ScoreGauge({ score }: { score: number }) {
   return (
-    <div className="flex flex-col items-center">
-      <div className="relative w-40 h-20">
-        <svg viewBox="0 0 100 50" className="w-full h-full">
-          <defs>
-            <linearGradient
-              id="gaugeGradient"
-              x1="0%"
-              y1="0%"
-              x2="100%"
-              y2="0%"
-            >
-              <stop offset="0%" stopColor="#a78bfa" />
-              <stop offset="100%" stopColor="#fca5a5" />
-            </linearGradient>
-          </defs>
-
-          {/* Background arc */}
-          <path
-            d="M10,50 A40,40 0 0,1 90,50"
-            fill="none"
-            stroke="#e5e7eb"
-            strokeWidth="10"
-            strokeLinecap="round"
-          />
-
-          {/* Foreground arc with rounded ends */}
-          <path
-            ref={pathRef}
-            d="M10,50 A40,40 0 0,1 90,50"
-            fill="none"
-            stroke="url(#gaugeGradient)"
-            strokeWidth="10"
-            strokeLinecap="round"
-            strokeDasharray={pathLength}
-            strokeDashoffset={pathLength * (1 - percentage)}
-          />
-        </svg>
-
-        <div className="absolute inset-0 flex flex-col items-center justify-center pt-2">
-          <div className="text-xl font-semibold pt-4">{score}/100</div>
-        </div>
-      </div>
+    <div className="review-gauge">
+      <svg viewBox="0 0 128 128" aria-hidden="true">
+        <defs>
+          <linearGradient id="review-ring" x1="0%" y1="0%" x2="95%" y2="90%">
+            <stop offset="0%" stopColor="#9789ff" />
+            <stop offset="55%" stopColor="#6655ed" />
+            <stop offset="100%" stopColor="#5040db" />
+          </linearGradient>
+        </defs>
+        <g fill="none" strokeWidth={10}>
+          <circle cx={64} cy={64} r={57} stroke="var(--review-track)" />
+          {score > 0 && (
+            <circle
+              cx={64} cy={64} r={57} pathLength={100}
+              stroke="url(#review-ring)" strokeLinecap="round"
+              strokeDasharray={`${score} 100`} transform="rotate(-90 64 64)"
+            />
+          )}
+        </g>
+      </svg>
+      <strong>{score}</strong>
+      <span>out of 100</span>
     </div>
   );
-};
-
-export default ScoreGauge;
+}

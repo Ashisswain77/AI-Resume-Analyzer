@@ -1,128 +1,175 @@
-import {Link, useNavigate, useParams} from 'react-router';
-import {useState, useEffect} from 'react';
-import {usePuterStore} from '~/lib/puter';
+import { useEffect, useRef, useState } from 'react';
+import { Link, Navigate, useParams } from 'react-router';
+import { AlignLeft, ArrowLeft, BriefcaseBusiness, Eye, FileSearch, Plus, X } from 'lucide-react';
+import { usePuterStore } from '~/lib/puter';
+import ResumePreview from '~/components/ResumePreview';
 import Summary from '~/components/Summary';
 import Details from '~/components/Details';
 import ATS from '~/components/ATS';
-
-// Import Feedback interface
-interface Tip {
-  type: "good" | "improve";
-  tip: string;
-  explanation: string;
-}
-
-interface CategoryData {
-  score: number;
-  tips: Tip[];
-}
-
-interface Feedback {
-  toneAndStyle: CategoryData;
-  content: CategoryData;
-  structure: CategoryData;
-  skills: CategoryData;
-  overallScore: number;
-  ATS: {
-    score: number;
-    tips: any[];
-  };
-}
+import { categories, type CategoryKey } from '~/lib/review';
+import './resume.css';
 
 export const meta = () => [
-  { title: 'Resumind | Review' },
-  { name: 'description', content: 'Detailed overview of your resume' },
+  { title: 'Resume review | Resumind' },
+  { name: 'description', content: 'Your resume scores and job-specific feedback' },
 ];
 
+function ReviewHeader() {
+  return (
+    <header className="review-header">
+      <nav className="review-width" aria-label="Review navigation">
+        <Link to="/" className="review-brand" aria-label="Resumind home">
+          <svg viewBox="0 0 36 36" width="34" height="34" fill="none" aria-hidden="true">
+            <path fill="#aaa3ff" d="M4 9.5 17 2a2 2 0 0 1 2 0l13 7.5v5L18 23 4 14.5z" />
+            <path fill="#776bf5" d="m4 9.5 14 8 14-8v8l-14 8-14-8z" />
+            <path fill="currentColor" d="m4 20 14 8 14-8v6.5L19 34a2 2 0 0 1-2 0L4 26.5z" />
+          </svg>
+          <span>Resumind</span>
+        </Link>
+        <Link to="/" className="review-back"><ArrowLeft size={17} /> Dashboard</Link>
+        <Link to="/upload" className="review-btn review-primary"><Plus size={18} /> New review</Link>
+      </nav>
+    </header>
+  );
+}
 
-const resume = () => {
-  const {auth, isLoading, fs, kv} = usePuterStore();
-  const {id} = useParams();
-  const [imageUrl, setImageUrl] = useState('');
-  const [resumeUrl, setResumeUrl] = useState('');
-  const [feedback, setFeedback] = useState<Feedback | null>(null);
-  const navigate = useNavigate();
+function ReviewState({ message }: { message?: string }) {
+  return (
+    <div className="review-state" role={message ? 'alert' : 'status'}>
+      {message ? (
+        <>
+          <FileSearch size={34} />
+          <h1>Review unavailable</h1>
+          <p>{message}</p>
+          <button className="review-btn" onClick={() => window.location.reload()}>Try again</button>
+        </>
+      ) : (
+        <>
+          <span className="review-spinner" aria-hidden="true" />
+          Loading your review…
+        </>
+      )}
+    </div>
+  );
+}
+
+function ReviewContent({ review }: { review: Resume }) {
+  const { jobTitle, companyName, jobDescription, feedback } = review;
+  const jobDialog = useRef<HTMLDialogElement>(null);
+  const previewDialog = useRef<HTMLDialogElement>(null);
+  const [expanded, setExpanded] = useState<CategoryKey[]>([]);
+
+  function showCategory(key: CategoryKey) {
+    setExpanded(open => open.includes(key) ? open : [...open, key]);
+    requestAnimationFrame(() => {
+      const button = document.getElementById(`review-toggle-${key}`);
+      button?.focus({ preventScroll: true });
+      button?.scrollIntoView({ block: 'start' });
+    });
+  }
+
+  return (
+    <div className="review-width">
+      <div className="review-heading">
+        <div>
+          <h1>Resume review</h1>
+          {(jobTitle || companyName) && (
+            <div className="review-context">
+              <BriefcaseBusiness size={17} />
+              <p>
+                {jobTitle}
+                {jobTitle && companyName && <span aria-hidden="true"> · </span>}
+                {companyName}
+              </p>
+            </div>
+          )}
+        </div>
+        <div className="review-actions">
+          <button className="review-btn review-mobile-preview" onClick={() => previewDialog.current?.showModal()}>
+            <Eye size={17} /> View resume
+          </button>
+          {jobDescription?.trim() && (
+            <button className="review-btn" onClick={() => jobDialog.current?.showModal()}>
+              <AlignLeft size={17} /> Job description
+            </button>
+          )}
+        </div>
+      </div>
+
+      <dialog className="review-dialog review-job" ref={jobDialog} aria-labelledby="job-heading">
+        <div className="review-toolbar">
+          <h2 id="job-heading">Job description</h2>
+          <button className="review-icon" aria-label="Close job description" onClick={() => jobDialog.current?.close()}>
+            <X size={20} />
+          </button>
+        </div>
+        <div className="review-job-body">
+          {jobTitle && <h3>{jobTitle}</h3>}
+          {companyName && <p>{companyName}</p>}
+          <p>{jobDescription}</p>
+        </div>
+      </dialog>
+
+      <div className="review-grid">
+        <ResumePreview review={review} dialogRef={previewDialog} />
+        <div className="review-analysis">
+          <Summary feedback={feedback} onSelect={showCategory} />
+          <ATS {...feedback.ATS} />
+          <Details feedback={feedback} expanded={expanded} onChange={setExpanded} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SavedReview({ id }: { id: string }) {
+  const getReview = usePuterStore(state => state.kv.get);
+  const [review, setReview] = useState<Resume | null>(null);
+  const [message, setMessage] = useState('');
 
   useEffect(() => {
-    if (!isLoading && !auth.isAuthenticated) {
-      navigate(`/auth?next=/resume/${id}`);
+    let active = true;
+    async function load() {
+      try {
+        const value = await getReview(`resume:${id}`);
+        if (!active) return;
+        if (!value) {
+          setMessage('This review was removed or belongs to another account.');
+          return;
+        }
+        const record: Resume = JSON.parse(value);
+        const data = record.feedback;
+        const groups = [data?.ATS, ...categories.map(({ key }) => data?.[key])];
+        if (!Number.isFinite(data?.overallScore) ||
+          groups.some(group => !Number.isFinite(group?.score) || !Array.isArray(group?.tips))) {
+          setMessage('This analysis is incomplete. Start a new review to get your scores.');
+          return;
+        }
+        setReview(record);
+      } catch {
+        if (active) setMessage('We couldn’t load the saved review. Check your connection and try again.');
+      }
     }
-  }, [isLoading]);
+    load();
+    return () => { active = false; };
+  }, [getReview, id]);
 
-  useEffect( () => {
-    const loadResume = async () => {
-      const resume = await kv.get(`resume:${id}`);
+  return review ? <ReviewContent review={review} /> : <ReviewState message={message} />;
+}
 
-      if(!resume) return;
-
-      const data: any = JSON.parse(resume);
-
-      const resumeBlob = await fs.read( data.resumePath);
-      if (!resumeBlob) return;
-
-      const pdfBlob = new Blob( [resumeBlob], {type:  'application/pdf' });
-      const resumeUrl= URL.createObjectURL( pdfBlob);
-      setResumeUrl(resumeUrl);
-
-      const imageBlob = await fs.read( data.imagePath);
-      if (!imageBlob) return;
-
-      const imageUrl = URL.createObjectURL(imageBlob);
-      setImageUrl( imageUrl);
-
-      setFeedback(data.feedback);
-      console.log({resumeUrl, imageUrl, feedback: data.feedback});
-    }
-
-    loadResume();
-
-  }, [id])
-
-    return (
-        <main className="bg-gradient min-h-screen relative overflow-hidden">
-          {/* Decorative background elements */}
-          <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-400/20 rounded-full blur-[120px] -z-10 pointer-events-none"></div>
-          <div className="absolute bottom-[10%] right-[-5%] w-[30%] h-[30%] bg-pink-400/20 rounded-full blur-[100px] -z-10 pointer-events-none"></div>
-          
-          <nav className="fixed top-6 left-6 z-50">
-            <Link to="/" className="glass-panel flex flex-row items-center gap-3 px-6 py-3 rounded-full hover-scale shadow-lg">
-              <img src="/icons/back.svg" alt="back" className="w-4 h-4" />
-              <span className="text-gray-800 text-sm font-bold tracking-wide uppercase">Back To Home</span>
-            </Link>
-          </nav>
-          
-          <div className="flex flex-col lg:flex-row w-full max-w-[1600px] mx-auto pt-24 px-6 gap-8 pb-12">
-            <section className="lg:w-5/12 xl:w-1/3 flex justify-center lg:sticky lg:top-24 h-fit">
-              {imageUrl && resumeUrl && (
-                <div className="animate-in fade-in slide-in-from-left-8 duration-1000 w-full glass-panel p-2 hover:shadow-2xl transition-all">
-                  <a href={resumeUrl} target="_blank" rel="noopener noreferrer">
-                    <img src={imageUrl}
-                         className="w-full h-auto object-contain rounded-xl border border-gray-100 shadow-inner"
-                         title="resume"
-                    />
-                  </a>
-                </div>
-              )}
-            </section>
-            
-            <section className="lg:w-7/12 xl:w-2/3 flex flex-col gap-6">
-              <div className="animate-in fade-in slide-in-from-bottom-8 duration-700 mb-2">
-                <h2 className="text-3xl sm:text-4xl md:text-5xl text-gray-900 font-extrabold tracking-tight text-gradient mb-2">Resume Review</h2>
-                <p className="text-base sm:text-lg text-gray-500">Detailed AI analysis of your submission</p>
-              </div>
-              {feedback ? (
-                <div className="flex flex-col gap-6 animate-in fade-in duration-1000">
-                  <Summary feedback={feedback} />
-                  <ATS score={feedback.ATS.score || 0} suggestions={feedback.ATS.tips || []} />
-                  <Details feedback={feedback} />
-                </div>
-              ): (
-                <img src="/images/resume-scan-2.gif" alt="scan" className="w-full" />
-              )}
-            </section>
-          </div>
-        </main>
-    );
-};
-
-export default resume;
+export default function ResumeReview() {
+  const { id } = useParams();
+  const { auth, isLoading, error } = usePuterStore();
+  return (
+    <main className="review-page">
+      <ReviewHeader />
+      {isLoading ? <ReviewState /> : error && !auth.isAuthenticated ? (
+        <ReviewState message="We couldn’t connect to your account. Please try again." />
+      ) : !auth.isAuthenticated ? (
+        <Navigate replace to={`/auth?next=/resume/${id}`} />
+      ) : (
+        <SavedReview key={`${auth.user?.uuid}-${id}`} id={id!} />
+      )}
+    </main>
+  );
+}

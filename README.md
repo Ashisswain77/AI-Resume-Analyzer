@@ -1,7 +1,6 @@
 # 🧠 AI Resume Analyzer
 
-Get instant feedback on your CV!  
-**AI Resume Analyzer** is a smart, browser-based resume evaluation tool built with **React**, **React Router**, and **Puter.js** — no backend required.
+Compare your PDF resume with a job description. React Router runs the analysis on the server using Google Gemini 3.5 Flash-Lite. Puter.js handles sign-in and storage.
 
 🔗 [Live Demo](https://ai-resume-analyzer-mocha.vercel.app/)
 
@@ -12,33 +11,25 @@ Get instant feedback on your CV!
 This AI-powered tool allows you to:
 
 - 📄 Upload your resume, tailored to a specific **Company** and **Job Description**
-- 🤖 Automatically evaluate and match your resume using **GPT** and **Claude**
-- 📊 Instantly receive an **ATS score** with detailed insights and suggestions to improve your job match
-- 💻 Everything runs directly in the browser — no backend or server-side logic involved
+- 🤖 Get targeted suggestions from **Gemini 3.5 Flash-Lite**
+- 📊 See estimated ATS keyword coverage, writing feedback and skills alignment
 
----
+## Local setup
 
-## 🧩 Why Puter.js?
+1. Use Node.js 22.15 or later and run `npm ci`.
+2. If you don't already have a local `.env`, copy `.env.example` to `.env`. Set `GEMINI_API_KEY` in that file using your key from [Google AI Studio](https://aistudio.google.com/apikey). Keep it out of source control and never use a `VITE_` prefix for the key.
+3. Run `npm run dev` and open the local URL printed by Vite. Restart the server after changing the key.
+4. Sign in with Puter and select a PDF with readable text. Use a synthetic or fully anonymized resume and job description on the free tier. The app can start without a key, but analysis requires one.
 
-[Puter.js](https://docs.puter.com/) brings cloud and AI capabilities directly to your frontend app with **just a single `<script>` tag** — no backend server or API infrastructure needed.
+Run `npm test` for mocked API tests, `npm run typecheck` for type checking and `npm run build` for a production build. Tests do not make billable requests.
 
-### ✨ With Puter.js, I integrated:
-- 🔐 **Serverless Authentication** – users can sign up and log in securely without managing sessions or tokens
-- 📁 **File Storage** – resumes are uploaded and stored using Puter’s cloud storage
-- 🧠 **AI Services** – GPT & Claude APIs are accessed directly from the browser to analyze and score resumes
-- 🧮 **KV Database** – job listings and resume evaluations are stored and queried with ease
+## How the analysis works
 
-And the best part?
+The browser extracts text from the PDF. The server route `/api/analyze` sends the extracted text, job title and description to [Gemini's generateContent API](https://ai.google.dev/gemini-api/docs/generate-content/structured-output) using `gemini-3.5-flash-lite`. The server validates the structured feedback with Zod before returning it. Puter stores the original PDF, preview and completed review.
 
-> 🧾 **Zero infrastructure costs** — users pay for their own usage, and the app can scale infinitely without costing you anything as the developer.
+[Google's unpaid service terms](https://ai.google.dev/gemini-api/terms) prohibit submitting personal, sensitive or confidential information. Remove such information from both the document and the job details before using the free tier.
 
-Puter is also **privacy-focused**: it doesn’t track users, collect personal info, or monetize data.
-
----
-
-## 💼 Use Case: Deloitte Resume Test
-
-To put the analyzer to the test, I uploaded my own resume and tailored it to a **Deloitte** job description. The AI instantly assessed the fit and provided improvement suggestions — all in the browser. Try the same with your resume!
+Set `GEMINI_API_KEY` at runtime when deploying. Usage counts against the server's Google project quota. Before public deployment, add server-side authentication and usage limits to the analysis route. The existing Puter sign-in runs in the browser.
 
 ---
 
@@ -57,8 +48,8 @@ To put the analyzer to the test, I uploaded my own resume and tailored it to a *
 
 - React
 - React Router
-- Puter.js (Auth, KV, Storage, AI APIs)
-- GPT-4 & Claude AI
+- Puter.js (Auth, KV, Storage)
+- Google Gemini 3.5 Flash-Lite and Zod
 - Vite + TailwindCSS
 
 ---
@@ -72,7 +63,7 @@ This project is open-source and available under the [MIT License](LICENSE).
 ## 🙌 Credits
 
 - Built using [Puter.js](https://docs.puter.com/)
-- AI APIs powered by GPT and Claude
+- Resume feedback powered by Gemini 3.5 Flash-Lite
 
 ---
 

@@ -1,118 +1,75 @@
-import Navbar from '~/components/Navbar';
 import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router';
+import Navbar from '~/components/Navbar';
 import FileUploader from '~/components/FileUploader';
 import { usePuterStore } from '~/lib/puter';
-import {useNavigate} from 'react-router';
 import { convertPdfToImage, extractTextFromPdf } from '~/lib/pdf2img';
 import { generateUUID } from '~/lib/utils';
 
 const Upload = () => {
-  const {auth, isLoading, fs, ai, kv} = usePuterStore();
+  const { auth, isLoading, fs, kv } = usePuterStore();
   const navigate = useNavigate();
   const [isProcessing, setIsProcessing] = useState(false);
   const [statusText, setStatusText] = useState('');
+  const [error, setError] = useState('');
   const [file, setFile] = useState<File | null>(null);
-  const [showApiKeyInput, setShowApiKeyInput] = useState(false);
-  const [pendingAnalysis, setPendingAnalysis] = useState<{
-    companyName: string;
-    jobTitle: string;
-    jobDescription: string;
-    file: File;
-  } | null>(null);
 
-
-  const handleFileSelect = (file: File | null) => {
-    setFile(file)
-  }
-  const handleAnalyze = async ({companyName, jobTitle, jobDescription, file} : {companyName: string, jobTitle: string, jobDescription: string, file: File }) => {
-    setIsProcessing(true);
-
-    setStatusText('Uploading file...');
-    const uploadedFile = await fs.upload([file]);
-    if(!uploadedFile) return setStatusText('ERROR: Failed to upload file.');
-
-    setStatusText('Converting to image...');
-    const imageFile = await convertPdfToImage(file);
-    console.log('[convertPdfToImage] Result:', imageFile);
-    if(!imageFile.file) return setStatusText('ERROR: Failed to convert pdf to image.');
-
-    setStatusText('Uploading the image...');
-    const uploadedImage = await fs.upload([imageFile.file]);
-    if(!uploadedImage) return setStatusText('ERROR: Failed to upload image.');
-
-    setStatusText('Preparing Data...');
-
-    const uuid = generateUUID();
-    const data: any = {
-      id: uuid,
-      resumePath: uploadedFile.path,
-      imagePath: uploadedImage.path,
-      companyName, jobTitle, jobDescription,
-      feedback: '',
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isProcessing || isLoading || !file) return;
+    if (!auth.isAuthenticated) {
+      navigate('/auth?next=/upload');
+      return;
     }
-    await kv.set( `resume:${uuid}`, JSON.stringify(data));
-    setStatusText('Analyzing...');
 
+    const form = new FormData(event.currentTarget);
+    const companyName = String(form.get('company-name') ?? '').trim();
+    const jobTitle = String(form.get('job-title') ?? '').trim();
+    const jobDescription = String(form.get('job-description') ?? '').trim();
+
+    setError('');
+    setIsProcessing(true);
     try {
-      const resumeText = await extractTextFromPdf(file);
-      const clientApiKey = await kv.get('NVIDIA_API_KEY');
+      setStatusText('Reading your resume...');
+      const resumeText = (await extractTextFromPdf(file)).trim();
+      if (!resumeText) {
+        throw new Error('No readable text found. Please use a PDF with selectable text.');
+      }
 
+      setStatusText('Analyzing your resume with Gemini 3.5 Flash-Lite...');
       const response = await fetch('/api/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jobTitle, jobDescription, resumeText, clientApiKey })
+        body: JSON.stringify({ jobTitle, jobDescription, resumeText }),
       });
-
-      if (!response.ok) {
-        const err = await response.json();
-        if (err.error && err.error.includes("NVIDIA_API_KEY is not set on the server")) {
-          setPendingAnalysis({ companyName, jobTitle, jobDescription, file });
-          setShowApiKeyInput(true);
-          setIsProcessing(false);
-          return;
-        }
-        throw new Error(err.error || 'Failed to analyze resume');
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.feedback) {
+        throw new Error(result?.error || 'Analysis failed. Please try again.');
       }
 
-      const result = await response.json();
-      data.feedback = JSON.parse(result.feedback);
-    } catch (error: any) {
-      console.error(error);
+      setStatusText('Saving your review...');
+      const preview = await convertPdfToImage(file);
+      if (!preview.file) throw new Error('Unable to create the PDF preview.');
+      URL.revokeObjectURL(preview.imageUrl);
+      const original = await fs.upload([file]);
+      if (!original?.path) throw new Error('Unable to save the PDF.');
+      const image = await fs.upload([preview.file]);
+      if (!image?.path) throw new Error('Unable to save the preview.');
+
+      const id = generateUUID();
+      const review = {
+        id, companyName, jobTitle, jobDescription,
+        resumePath: original.path,
+        imagePath: image.path,
+        feedback: result.feedback as Feedback,
+      };
+      const saved = await kv.set(`resume:${id}`, JSON.stringify(review));
+      if (!saved) throw new Error('Unable to save your review.');
+      navigate(`/resume/${id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to finish the review. Please try again.');
+    } finally {
       setIsProcessing(false);
-      return setStatusText(`ERROR: ${error.message || 'Failed to analyze resume'}`);
-    }
-
-    await kv.set( `resume:${uuid}`, JSON.stringify(data));
-    setStatusText('Analysis complete, redirecting...');
-    console.log(data);
-    navigate(`/resume/${uuid}`);
-  }
-
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const form = e.currentTarget.closest('form');
-    if(!form) return;
-    const formData = new FormData(form);
-
-    const companyName = formData.get('company-name') as string;
-    const jobTitle = formData.get('job-title') as string;
-    const jobDescription = formData.get('job-description') as string;
-
-   if(!file) return;
-
-   handleAnalyze({companyName, jobTitle, jobDescription, file });
-  };
-
-  const handleSaveApiKey = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    const key = formData.get('api-key') as string;
-    if (!key) return;
-
-    await kv.set('NVIDIA_API_KEY', key);
-    setShowApiKeyInput(false);
-    if (pendingAnalysis) {
-      handleAnalyze(pendingAnalysis);
     }
   };
 
@@ -125,14 +82,14 @@ const Upload = () => {
       <Navbar />
 
       <section className="main-section relative z-10 w-full max-w-[1400px] mx-auto px-4">
-        <div className="page-heading py-6 animate-in fade-in slide-in-from-bottom-8 duration-1000">
-          <h1 className="text-4xl md:text-5xl font-bold mb-4 tracking-tight text-gradient whitespace-nowrap">
+        <div className="page-heading w-full min-w-0 py-6 animate-in fade-in slide-in-from-bottom-8 duration-1000">
+          <h1 className="text-4xl md:text-5xl font-bold mb-4 tracking-tight text-gradient">
             Smart Feedback for Your Dream Job
           </h1>
 
           {isProcessing ? (
             <>
-              <h2 className="text-xl mb-6 text-gray-600 animate-in fade-in">{statusText}</h2>
+              <h2 role="status" className="text-xl mb-6 text-gray-600 animate-in fade-in">{statusText}</h2>
               <img
                 src="/images/resume-scan.gif"
                 alt="Scanning..."
@@ -145,99 +102,66 @@ const Upload = () => {
             </h2>
           )}
 
-          {!isProcessing && showApiKeyInput && (
-            <div className="w-full max-w-2xl mx-auto glass-panel p-10 animate-in fade-in zoom-in duration-700">
-              <form onSubmit={handleSaveApiKey} className="flex flex-col gap-6">
-                <div className="text-center flex flex-col gap-2">
-                  <h3 className="text-2xl font-bold text-gray-800">Enter NVIDIA API Key</h3>
-                  <p className="text-sm text-gray-500 leading-relaxed">
-                    This server does not have a global NVIDIA API Key configured. Please enter your personal NVIDIA API Key to analyze your resume. It will be stored securely in your private Puter cloud storage.
-                  </p>
-                </div>
-                <div className="form-div">
-                  <label htmlFor="api-key" className="text-sm font-semibold text-gray-700 mb-1 ml-1 uppercase tracking-wider">NVIDIA API Key</label>
-                  <input
-                    type="password"
-                    name="api-key"
-                    id="api-key"
-                    placeholder="nvapi-..."
-                    className="transition-all hover:shadow-md focus:shadow-md focus:ring-2 focus:ring-blue-400/50"
-                    required
-                  />
-                </div>
-                <div className="flex gap-4 w-full">
-                  <button 
-                    type="button"
-                    onClick={() => { setShowApiKeyInput(false); setStatusText(''); }}
-                    className="secondary-button py-3 text-lg font-semibold w-1/2"
-                  >
-                    Cancel
-                  </button>
-                  <button 
-                    type="submit"
-                    className="primary-button py-3 text-lg font-semibold w-1/2 transition-all hover:primary-gradient-hover"
-                  >
-                    Save & Analyze
-                  </button>
-                </div>
-              </form>
-            </div>
-          )}
-
-          {!isProcessing && !showApiKeyInput && (
-            <div className="w-full max-w-2xl mx-auto glass-panel p-10 animate-in fade-in zoom-in duration-700">
-              <form
-                id="upload-form"
-                onSubmit={handleSubmit}
-                className="flex flex-col gap-6"
+          {error && <p role="alert" className="text-red-700 font-medium">{error}</p>}
+          <div hidden={isProcessing} className="w-full max-w-2xl mx-auto glass-panel p-5 sm:p-10">
+            <form
+              id="upload-form"
+              onSubmit={handleSubmit}
+              className="flex flex-col gap-6"
+            >
+              <div className="form-div">
+                <label htmlFor="company-name" className="text-sm font-semibold text-gray-700 mb-1 ml-1 uppercase tracking-wider">Company Name</label>
+                <input
+                  type="text"
+                  name="company-name"
+                  id="company-name"
+                  placeholder="Enter company name"
+                  className="transition-all hover:shadow-md focus:shadow-md focus:ring-2 focus:ring-blue-400/50"
+                  required
+                />
+              </div>
+              <div className="form-div">
+                <label htmlFor="job-title" className="text-sm font-semibold text-gray-700 mb-1 ml-1 uppercase tracking-wider">Job Title</label>
+                <input
+                  type="text"
+                  name="job-title"
+                  id="job-title"
+                  maxLength={300}
+                  placeholder="Enter job title"
+                  className="transition-all hover:shadow-md focus:shadow-md focus:ring-2 focus:ring-blue-400/50"
+                  required
+                />
+              </div>
+              <div className="form-div">
+                <label htmlFor="job-description" className="text-sm font-semibold text-gray-700 mb-1 ml-1 uppercase tracking-wider">Job Description</label>
+                <textarea
+                  rows={5}
+                  name="job-description"
+                  id="job-description"
+                  maxLength={30000}
+                  placeholder="Paste job description here"
+                  className="transition-all hover:shadow-md focus:shadow-md focus:ring-2 focus:ring-blue-400/50 resize-none"
+                  required
+                />
+              </div>
+              <div className="form-div">
+                <label htmlFor="uploader" className="text-sm font-semibold text-gray-700 mb-1 ml-1 uppercase tracking-wider">Upload Resume (PDF)</label>
+                <FileUploader onFileSelect={setFile} />
+              </div>
+              <p className="text-sm text-gray-600">
+                Gemini analyzes the extracted resume text and job details. Puter saves your PDF, preview and review.
+                On the Gemini free tier, use only synthetic or fully anonymized documents and job descriptions.
+                Leave out personal, sensitive and confidential information.
+              </p>
+              <button
+                className="primary-button mt-4 py-3 text-lg font-semibold transition-all hover:primary-gradient-hover"
+                type="submit"
+                disabled={!file || isProcessing || isLoading}
               >
-                <div className="form-div">
-                  <label htmlFor="company-name" className="text-sm font-semibold text-gray-700 mb-1 ml-1 uppercase tracking-wider">Company Name</label>
-                  <input
-                    type="text"
-                    name="company-name"
-                    id="company-name"
-                    placeholder="Enter company name"
-                    className="transition-all hover:shadow-md focus:shadow-md focus:ring-2 focus:ring-blue-400/50"
-                    required
-                  />
-                </div>
-                <div className="form-div">
-                  <label htmlFor="job-title" className="text-sm font-semibold text-gray-700 mb-1 ml-1 uppercase tracking-wider">Job Title</label>
-                  <input
-                    type="text"
-                    name="job-title"
-                    id="job-title"
-                    placeholder="Enter job title"
-                    className="transition-all hover:shadow-md focus:shadow-md focus:ring-2 focus:ring-blue-400/50"
-                    required
-                  />
-                </div>
-                <div className="form-div">
-                  <label htmlFor="job-description" className="text-sm font-semibold text-gray-700 mb-1 ml-1 uppercase tracking-wider">Job Description</label>
-                  <textarea
-                    rows={5}
-                    name="job-description"
-                    id="job-description"
-                    placeholder="Paste job description here"
-                    className="transition-all hover:shadow-md focus:shadow-md focus:ring-2 focus:ring-blue-400/50 resize-none"
-                    required
-                  />
-                </div>
-                <div className="form-div">
-                  <label htmlFor="uploader" className="text-sm font-semibold text-gray-700 mb-1 ml-1 uppercase tracking-wider">Upload Resume (PDF)</label>
-                  <FileUploader onFileSelect={handleFileSelect} />
-                </div>
-                <button 
-                  className="primary-button mt-4 py-3 text-lg font-semibold transition-all hover:primary-gradient-hover"
-                  type="submit"
-                  disabled={!file}
-                >
-                  Analyze Resume
-                </button>
-              </form>
-            </div>
-          )}
+                Analyze Resume
+              </button>
+            </form>
+          </div>
         </div>
       </section>
     </main>
